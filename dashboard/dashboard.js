@@ -13,6 +13,7 @@ import {
   writeSignals,
 } from "../shared/phillies-prefs.mjs";
 import { findCurrentOrNextGame } from "../shared/phillies-schedule.mjs";
+import { pickUpcomingGame, recordFromSchedule } from "../shared/dashboard-state.mjs";
 
 const ARCHIVE_URL = "../archive.json";
 const SCHEDULE_URL = "../data/phillies-2026.json";
@@ -60,8 +61,13 @@ const setText = (name, text, scope = document) => {
 function fmtDate(iso) {
   if (!iso) return "—";
   try {
+    // Real edition timestamp, shown in the team's time zone.
     const d = new Date(iso);
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    if (Number.isNaN(d.getTime())) return "—";
+    return `${d.toLocaleString("en-US", {
+      timeZone: "America/New_York",
+      month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+    })} ET`;
   } catch { return iso; }
 }
 
@@ -168,12 +174,16 @@ function renderHeroState(latest) {
   }
 }
 
-function renderNextGame(entries, schedulePayload) {
+function renderNextGame(latest, schedulePayload) {
   const host = slot("next");
   if (!host) return;
+  const status = el('[data-card="next"] .card-status');
   const pointer = schedulePayload?.games ? findCurrentOrNextGame(schedulePayload.games, new Date()) : null;
-  const scheduleGame = pointer?.current_game || pointer?.next_game;
+  // Never show a game dated in the past, and never fall back to an old
+  // archive pregame entry (that is how "Jun 16" stayed up all offseason).
+  const scheduleGame = latest?.mode === "offseason" ? null : pickUpcomingGame(pointer, new Date());
   if (scheduleGame) {
+    if (status) status.textContent = "Scheduled";
     host.innerHTML = `
       <p class="next-matchup">${escapeHtml(scheduleGame.title || "Upcoming")}</p>
       <p class="next-meta">${escapeHtml(scheduleGame.date_label || "—")} · ${escapeHtml(scheduleGame.time_label || "—")}</p>
@@ -182,66 +192,51 @@ function renderNextGame(entries, schedulePayload) {
     `;
     return;
   }
-  const pregame = entries.find((entry) => entry.mode === "pregame");
-  if (!pregame) return;
-  host.innerHTML = `
-    <p class="next-matchup">${escapeHtml(pregame.headline || "Upcoming")}</p>
-    <p class="next-meta">${escapeHtml(pregame.dek || "")}</p>
-    <p class="next-meta">${escapeHtml(fmtDateShort(pregame.date))}</p>
-  `;
+  const offseason = latest?.mode === "offseason" || (pointer && !pointer.current_game && !pointer.next_game);
+  if (status) status.textContent = offseason ? "Offseason" : "TBA";
+  host.innerHTML = offseason
+    ? `<p class="next-matchup">Offseason</p>
+       <p class="next-meta">The next game appears here once the new schedule is published.</p>`
+    : `<p class="next-matchup">No upcoming game listed</p>
+       <p class="next-meta"><a href="../schedule/">Open full schedule →</a></p>`;
 }
 
-function computeRecord(entries) {
-  // Walk finals in date order, count W/L from scores, and streak.
-  const finals = entries
-    .filter(e => e.mode === "final" && typeof e.headline === "string")
-    .map(e => ({ ...e, _score: parseScore(e.headline) }))
-    .filter(e => e._score);
-  // archive.json is newest-first. Reverse for chronological.
-  const chron = [...finals].reverse();
-  let wins = 0, losses = 0;
-  for (const g of chron) { g._score.phi > g._score.opp ? wins++ : losses++; }
-  // Streak from most recent backwards.
-  let streak = 0, streakKind = "";
-  for (const g of finals) {
-    const won = g._score.phi > g._score.opp;
-    if (streakKind === "") { streakKind = won ? "W" : "L"; streak = 1; continue; }
-    if ((streakKind === "W") === won) streak++;
-    else break;
+function renderRecord(schedulePayload) {
+  // Source of truth: the canonical schedule's official league record. Never
+  // rebuilt from archive headlines (that undercounted to 67-59). When no
+  // trustworthy record exists, show dashes rather than a wrong number.
+  const rec = recordFromSchedule(schedulePayload);
+  const status = el('[data-card="record"] .card-status');
+  const recordCard = el('[data-card="record"]');
+  const strip = slot("streak-strip");
+  if (!rec) {
+    setText("wins", "—");
+    setText("losses", "—");
+    setText("streak", "—");
+    if (status) status.textContent = "Unavailable";
+    if (recordCard) recordCard.dataset.streakAlert = "false";
+    if (strip) strip.innerHTML = "";
+    return;
   }
-  return { wins, losses, streak, streakKind, finalsCount: finals.length };
-}
-
-function renderRecord(entries) {
-  const rec = computeRecord(entries);
   setText("wins", String(rec.wins));
   setText("losses", String(rec.losses));
-  setText("streak", rec.streakKind ? `${rec.streakKind}${rec.streak}` : "—");
-  const status = el('[data-card="record"] .card-status');
-  if (status) status.textContent = `${rec.finalsCount} finals`;
+  setText("streak", rec.streak);
+  if (status) status.textContent = rec.complete && rec.season ? `${rec.season} final` : `${rec.wins + rec.losses} games`;
 
-  // L3+ streak alert — one-time pulse on mount
-  const recordCard = el('[data-card="record"]');
+  // L3+ streak alert — one-time pulse on mount (not while the season is over).
   if (recordCard) {
-    const isLosingStreak = rec.streakKind === "L" && rec.streak >= 3;
-    recordCard.dataset.streakAlert = isLosingStreak ? "true" : "false";
+    const n = parseInt(rec.streak.slice(1), 10);
+    recordCard.dataset.streakAlert = !rec.complete && rec.streak[0] === "L" && n >= 3 ? "true" : "false";
   }
 
   // Streak strip — last 10 finals, newest → oldest (left → right).
-  const strip = slot("streak-strip");
   if (strip) {
     strip.innerHTML = "";
-    const finals = entries
-      .filter(e => e.mode === "final" && typeof e.headline === "string")
-      .map(e => ({ ...e, _score: parseScore(e.headline) }))
-      .filter(e => e._score)
-      .slice(0, 10);
-    for (const g of finals) {
-      const won = g._score.phi > g._score.opp;
+    for (const g of rec.last10) {
       const dot = document.createElement("div");
       dot.className = "streak-dot";
-      dot.setAttribute("data-result", won ? "W" : "L");
-      dot.setAttribute("title", `${fmtDateShort(g.date)}: PHI ${g._score.phi} – ${g._score.oppAbbr} ${g._score.opp}`);
+      dot.setAttribute("data-result", g.result);
+      dot.setAttribute("title", `${fmtDateShort(g.date)}: PHI ${g.phi} – ${g.oppAbbr} ${g.opp}`);
       strip.appendChild(dot);
     }
   }
@@ -480,8 +475,8 @@ async function init() {
       return;
     }
     renderHero(entries[0]);
-    renderNextGame(entries, schedulePayload);
-    renderRecord(entries);
+    renderNextGame(entries[0], schedulePayload);
+    renderRecord(schedulePayload);
     renderActivity(entries);
     renderKeyEvents(entries);
 
