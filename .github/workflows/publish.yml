@@ -17,11 +17,20 @@ on:
         default: ""
         type: string
 
+  # BEGIN 2027 SCHEDULE (disabled; `node scripts/season-flip.mjs --apply` uncomments it)
+  # UTC crons: 13:00 UTC is 8 AM ET until DST (Mar 14, 2027) and 9 AM ET after.
+  # schedule:
+  #   - cron: "0 13 * * *"
+  #   - cron: "*/15 16-23,0-6 * * *"
+  # END 2027 SCHEDULE
+
 permissions:
   contents: write
   pages: write
   id-token: write
   actions: read
+  # pipeline-failure alert issues (scripts/pipeline-alert.mjs, decision D3).
+  issues: write
 
 concurrency:
   group: phillies-wire-pages
@@ -29,7 +38,12 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Runner (decision D1). Hosted by default. To run on Walter, register a
+    # self-hosted runner with the labels below, then set the repo variable
+    # PW_RUNS_ON to ["self-hosted","walter","phillies-wire"]. Unset it to fall
+    # back to hosted. This workflow has no pull_request trigger, so PR code
+    # never runs on a self-hosted machine.
+    runs-on: ${{ fromJSON(vars.PW_RUNS_ON || '"ubuntu-latest"') }}
     environment:
       name: github-pages
     steps:
@@ -195,3 +209,15 @@ jobs:
           PHILLIES_WIRE_MAX_AGE_MIN: "60"
           PHILLIES_WIRE_WEBHOOK: ${{ secrets.PHILLIES_WIRE_WEBHOOK }}
         run: node scripts/health-check.mjs
+
+      # Alert route (decision D3): open/update a `pipeline-failure` issue after
+      # 3 consecutive failed runs or on a degraded daily edition, and close it
+      # on recovery. Inert while SEASON_PHASE=offseason. Never fails the run.
+      - name: Pipeline alert
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PIPELINE_OUTCOME: ${{ job.status }}
+          ISSUE_MODE: ${{ steps.mode.outputs.mode }}
+        run: node scripts/pipeline-alert.mjs

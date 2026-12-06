@@ -1,6 +1,6 @@
 # HANDOFF.md — Phillies Wire
 
-**Last updated:** 2026-11-23 (Hot Stove splash on; offseason publish still paused)
+**Last updated:** 2026-12-06 (2027 prep merged, inert until the flip; Hot Stove splash on; offseason publish still paused)
 **Status:** Production, v1.6.1. Publishing on cron (daily + game-window), latest issue current. `verify.mjs` gates every publish. v1.6.1 adds the Liberty Bell / broadsheet enhancement layer, road-game correctness fixes (Issue 006), and a dedicated inline-styled HTML email (Issue 007).
 **Branch:** `main`
 **Canonical source of truth:** [`CLAUDE.md`](CLAUDE.md) — read it first. This file is the orientation companion; `CLAUDE.md` holds the live issue tracker, key decisions, and Definition-of-Done status.
@@ -141,15 +141,40 @@ Switch: `SEASON_PHASE` in `config.mjs` (`DEFAULT_SEASON_PHASE = "offseason"`; th
 - **Page:** hero mode `offseason` shows "2026 season complete" with Final Record / Last Game / Next Season cards. The masthead reads "88-74 · 2026 Final". The ticker shows the final record plus hot-stove transactions. Nav hides Dashboard / Schedule / Inning by inning and shows "2026 Results" (→ `/schedule/`). The next-game panels are hidden, `live-feed.js` is not loaded (and it also bails if `data-page-mode="offseason"`), and the subscribe copy pitches weekly hot-stove updates.
 - **`verify.mjs`:** for `offseason` pages it requires *no* live-feed module, no game-day nav or next-game panel, and a non-zero final record.
 
-### Flip back to in-season (before spring training 2027, ~mid-Feb)
+### 2027 prep already on `main` (Dec 6 2026, inert while offseason)
 
-1. `config.mjs`: set `DEFAULT_SEASON_PHASE = "regular"`. Bump `COMPLETED_SEASON` to 2027 at the end of next season.
-2. `publish.yml` `on.schedule`: replace `0 14 * * 1` with the two in-season crons (they're kept as comments in the file):
-   `- cron: "0 13 * * *"` and `- cron: "*/15 16-23,0-6 * * *"`. In "Determine issue mode", the `0 14 * * 1` clause can stay or be removed.
-3. **Roll the season files:** the pipeline hardcodes `data/phillies-2026.json` and `calendar/phillies-2026-all.ics` in `render.mjs`, `canonical-schedule.mjs`, `verify.mjs`, the persist step in `publish.yml`, and the tests. Search for `phillies-2026` and move everything to 2027 once MLB publishes the schedule. `crawl/api/mlb.mjs fetchStandings` uses the current calendar year, which is right for 2027.
-4. **Email:** the Gmail SMTP login has been rejected since late September (secret `SMTP_PASSWORD`, which `run.mjs` reads as `SMTP_PASS`). Generate a new Gmail app password, update the repo secret, then send a scoped test with `workflow_dispatch` (issue_mode=daily, test_recipients=<your address>) before relying on the daily send.
-5. Confirm `ANTHROPIC_API_KEY` is still valid (enrich falls back silently if it isn't).
-6. Run `npm test`, then dispatch once with `issue_mode=live` and check that the page shows the next game, the Inning by inning nav, and loads `live-feed.js`.
+These are built and tested now, and switch on only when `SEASON_PHASE` is not `offseason`:
+
+- **Record (incident I-1):** `crawl/season-rules.mjs`. The header W-L is the regular-season record; a postseason (F/D/L/W) or spring (S/E) `leagueRecord` is never used for it. The series record goes to `meta.series_record`.
+- **Finalization (I-2):** `isFinalGame` accepts `Completed Early` and `Final: ...`; the edition date rolls over at `EDITION_ROLLOVER_HOUR_ET` (5 AM ET), not midnight, so a late West Coast game finalizes under its own date (crawl and factcheck agree).
+- **Degrade, don't block (I-1, I-9):** `shared/factcheck-policy.mjs`. Racy record/standings disagreements publish as "Degraded (published as unverified)" on the accuracy page; pipeline-integrity findings, recap errors, stale editions and impossible records still block.
+- **Alerts (D3):** `scripts/pipeline-alert.mjs`, last step of `publish.yml`. After 3 consecutive failed runs it opens or updates the issue "Pipeline failure: Publish Phillies Wire" (label `pipeline-failure`); a degraded daily edition opens "Degraded publish: ..."; a clean run closes them. Wire Desk relays to Sgt Pepper. No email, no webhook secret.
+- **Runner (D1):** `runs-on` reads the repo variable `PW_RUNS_ON` and falls back to `ubuntu-latest`. No self-hosted runner is registered yet.
+- **2027 calendar:** `config.mjs SEASON_2027` (checked against the MLB schedule API Dec 6 2026): spring opener **Feb 19 at DET**, spring finale Mar 22 vs TB (31 games), Opening Day **Mar 25 at WSH**, finale Sep 26 vs WSH. DST starts Mar 14.
+- **Schedule:** the 2027 crons sit commented out in `publish.yml` between `BEGIN/END 2027 SCHEDULE`. `publish.yml` has had no schedule since Oct 17 (`d52a2a1e`); the weekly cron described above is gone.
+- **Tests:** `test/season-2027-correctness.test.mjs` (recorded MLB replays for Sep 29/30, Aug 2, a past-midnight West Coast game, the DST day) and `test/ops-2027.test.mjs` (strict YAML parse of every workflow, alert decisions, the flip).
+
+### Flip to 2027 (one step, decision D4; proposed Feb 15, 2027)
+
+Before: remove the Hot Stove splash (section below, by Feb 1). Then, on a branch:
+
+```sh
+node scripts/season-flip.mjs            # dry run: lists every change
+node scripts/season-flip.mjs --apply    # writes them
+npm test                                # must be all green
+```
+
+`--apply` sets `DEFAULT_SEASON_PHASE = "spring"` (use `--phase regular` from Opening Day if you prefer one label), rolls `data/phillies-2026*.json` and `calendar/phillies-2026-all.ics` to 2027 in the pipeline, client pages, `publish.yml` persist list and tests, sets `CANONICAL_SCHEDULE_SEASON = 2027`, and uncomments the 2027 schedule. It commits, pushes and dispatches nothing. The 2026 files stay as history. The first render fetches `data/phillies-2027.json` (162 games) from MLB. A full spring-phase `ISSUE_MODE=live node run.mjs` on a flipped scratch copy passed crawl, render, factcheck and verify on Dec 6 2026.
+
+Commit, merge, then dispatch **Publish Phillies Wire** once with `issue_mode=live` and check the page shows the next game, the Inning by inning nav, and loads `live-feed.js`. Rollback: revert the flip commit.
+
+Still open at the flip:
+
+- **Email (D2), off until decided.** `SMTP_PASSWORD` (read as `SMTP_PASS`) has been rejected since Sep 24. Either a new Gmail app password in that secret, or `BUTTONDOWN_API_KEY` for Buttondown sending (Buttondown may need a paid plan). Until then leave `DELIVERY_RECIPIENTS` unset or expect the daily run to fail at "Fail on required delivery failure". Test with `workflow_dispatch` (issue_mode=daily, test_recipients=<one address>) before relying on it.
+- **Runner (D1).** To use Walter: register a self-hosted runner for this repo with labels `self-hosted, walter, phillies-wire`, then set `PW_RUNS_ON` to `["self-hosted","walter","phillies-wire"]`. Unset it to fall back to hosted.
+- Confirm `ANTHROPIC_API_KEY` is still valid (enrich falls back silently if it isn't).
+- `COMPLETED_SEASON` stays 2026 until the 2027 season ends.
+- Not built yet (plan phases 2 and 3): per-datum freshness envelopes and per-section last-known-good, the atomic `site.tmp` swap, the ET-aware phase scheduler on Walter, and the freshness probe. Spring games are not in the canonical schedule (regular season only).
 
 Optional during the offseason: put `overrides/YYYY-MM-DD.json` files in place for one-off editorial notes (e.g. a big signing) before a weekly or manual run.
 

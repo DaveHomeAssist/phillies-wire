@@ -103,3 +103,9 @@ function envFlag(name, fallback) {
   if (raw === "0" || raw === "false" || raw === "off") return false;
   return fallback;
 }
+
+// Pipeline-failure alerts (decision D3): open or update one GitHub issue
+// labeled `pipeline-failure` per failure class, close it on recovery. No email
+// and no webhook. Off in the offseason; publish.yml is manual-only then.
+export const PIPELINE_ALERTS_ENABLED = envFlag("PIPELINE_ALERTS", !IS_OFFSEASON);
+export const PIPELINE_ALERT_THRESHOLD = Number(process.env.PIPELINE_ALERT_THRESHOLD ?? 3);

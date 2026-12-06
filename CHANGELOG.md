@@ -2,6 +2,15 @@
 
 All material Phillies Wire changes are recorded here, newest first.
 
+## 2026-12-06 — 2027 prep (inert until the flip)
+
+- Record from the regular season only: a postseason or spring `leagueRecord` is never the team record (2026 Wild Card blackout, I-1). Series record in `meta.series_record`.
+- `Completed Early` counts as final, and in-season editions roll over at 5 AM ET so late games finalize under their own date (33 unfinalized 2026 editions, I-2).
+- Racy record/standings fact-check disagreements publish as unverified instead of blocking every deploy; real breakage still blocks.
+- `scripts/pipeline-alert.mjs`: a `pipeline-failure` GitHub issue after 3 consecutive failed runs, closed on recovery. `runs-on` reads `vars.PW_RUNS_ON` (hosted fallback).
+- 2027 calendar in `config.mjs`, the 2027 crons commented out in `publish.yml`, and `scripts/season-flip.mjs` as the one-step flip (HANDOFF.md).
+- All of it is off while `SEASON_PHASE=offseason`; no schedule, publish or email was enabled.
+
 ## 2026-11-23 — Hot Stove splash
 
 - Published the November 23 Hot Stove listen page at `/hot-stove/` and made it the first-visit splash for the homepage (Esc, Continue, and `/?skip` / `/?home` return to `/`).
