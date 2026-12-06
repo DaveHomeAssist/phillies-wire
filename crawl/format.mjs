@@ -10,9 +10,12 @@ export {
   formatMonthDay,
   formatShortDate,
   formatWeekday,
+  getEditionDate,
   getIsoDate,
   getRelativeIsoDate,
   isFinalGame,
+  isSuspendedOrPostponed,
+  offsetIsoDate,
   normalizeGamesBack,
   weatherCodeToText,
 };
@@ -54,7 +57,9 @@ function buildSeriesContext(seriesLabel) {
 
 function deriveMode(game) {
   const state = game?.status?.abstractGameState;
-  if (state === "Final") {
+  // "Completed Early" (rain-shortened, 2026-08-02) is a final even when a feed
+  // still reports it as Live for a refresh or two.
+  if (state === "Final" || isFinalGame(game)) {
     return "final";
   }
   if (state === "Live") {
@@ -98,8 +103,24 @@ function weatherCodeToText(code) {
   return map.get(code);
 }
 
+// Final detailed states from the MLB Stats API. "Completed Early" is a
+// rain-shortened official game (2026-08-02 at BAL); "Final: Tied" and other
+// "Final: ..." variants carry a suffix. 2026 accepted only the first two, so
+// the Aug 2 edition never finalized (incident I-2).
+const FINAL_DETAILED_STATES = ["Final", "Game Over", "Completed Early"];
+
+function isSuspendedOrPostponed(game) {
+  const status = game?.status ?? {};
+  const text = `${status.detailedState ?? ""} ${status.abstractGameCode ?? ""}`.toLowerCase();
+  const coded = String(status.codedGameState ?? "").toUpperCase();
+  return coded === "D" || coded === "U"
+    || /postponed|suspended|cancel/.test(text);
+}
+
 function isFinalGame(game) {
-  return ["Final", "Game Over"].includes(game?.status?.detailedState);
+  const detailed = String(game?.status?.detailedState ?? "");
+  if (!detailed || isSuspendedOrPostponed(game)) return false;
+  return FINAL_DETAILED_STATES.some((state) => detailed === state || detailed.startsWith(`${state}:`));
 }
 
 function getIsoDate(date = new Date()) {
@@ -109,6 +130,30 @@ function getIsoDate(date = new Date()) {
     month: "2-digit",
     day: "2-digit",
   }).format(date);
+}
+
+// Edition date for in-season runs. Before `rolloverHour` ET the edition is
+// still the previous ET calendar day, so a game running past midnight ET (late
+// West Coast starts, extra innings) is finalized under its own edition instead
+// of rolling into tomorrow's (incident I-2). With rolloverHour 0 this is the
+// plain ET date.
+function getEditionDate(date = new Date(), rolloverHour = 0) {
+  const hour = Number(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    hourCycle: "h23",
+  }).format(date));
+  const isoDate = getIsoDate(date);
+  return Number.isFinite(rolloverHour) && rolloverHour > 0 && hour < rolloverHour
+    ? offsetIsoDate(isoDate, -1)
+    : isoDate;
+}
+
+function offsetIsoDate(isoDate, offsetDays) {
+  const [year, month, day] = String(isoDate).split("-").map(Number);
+  const anchor = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  anchor.setUTCDate(anchor.getUTCDate() + offsetDays);
+  return anchor.toISOString().slice(0, 10);
 }
 
 function getRelativeIsoDate(offsetDays) {

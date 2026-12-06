@@ -32,7 +32,18 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { FETCH_TIMEOUT_MS, MLB_API_BASE, SITE_URL, TEAM_ID } from "./config.mjs";
+import {
+  EDITION_ROLLOVER_ENABLED,
+  EDITION_ROLLOVER_HOUR_ET,
+  FACTCHECK_DEGRADE_ENABLED,
+  FETCH_TIMEOUT_MS,
+  MLB_API_BASE,
+  SITE_URL,
+  TEAM_ID,
+} from "./config.mjs";
+import { getEditionDate } from "./crawl/format.mjs";
+import { impossibleRecordReason } from "./crawl/season-rules.mjs";
+import { applyDegradePolicy } from "./shared/factcheck-policy.mjs";
 import { getTeamAbbr } from "./shared/phillies-schedule.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -111,6 +122,10 @@ async function main() {
   }
 
   applyWhitelist(findings, whitelist);
+  const degraded = applyDegradePolicy(findings, { enabled: FACTCHECK_DEGRADE_ENABLED });
+  if (degraded.length) {
+    console.warn(`[FACTCHECK] degraded (published as unverified, not blocking): ${degraded.join(", ")}`);
+  }
 
   const status = pickStatus(findings);
   const accuracyReport = buildAccuracyReport({ data, findings, coverage, generatedAt: new Date() });
@@ -294,6 +309,17 @@ function runDeterministicChecks({ data, html, findings, whitelist: _w }) {
     }
 
     const phi = standingsRows.find((r) => r.is_phi || r.abbr === "PHI" || r.team === "PHI");
+    // Always blocking: a header record that cannot be a regular-season record
+    // (the 2026 Wild Card 0-1 series record was possible, so the standings
+    // comparison below stays the main guard; this catches garbage).
+    const impossible = impossibleRecordReason(data.record);
+    if (impossible) {
+      findings.pipeline.push({
+        id: "record-impossible",
+        title: "Header record is not a valid regular-season record",
+        detail: impossible,
+      });
+    }
     if (phi && data.record) {
       if (data.record.wins !== phi.wins || data.record.losses !== phi.losses) {
         findings.errors.push({
@@ -1257,6 +1283,9 @@ function markdownToEmailHTML(md) {
 // ---------- Utilities ----------
 
 function todayISO() {
+  // In-season, match crawl.mjs's edition rollover so a late game's edition is
+  // not flagged stale after midnight ET (incident I-2).
+  if (EDITION_ROLLOVER_ENABLED) return getEditionDate(new Date(), EDITION_ROLLOVER_HOUR_ET);
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/New_York",
     year: "numeric",
@@ -1347,5 +1376,6 @@ export async function runFactcheck({ mode: m = "pre-publish" } = {}) {
   runDeterministicChecks({ data, html, findings, whitelist: loadWhitelist() });
   let coverage = emptyCoverage();
   if (m === "daily") coverage = await runSourceChecks({ data, findings });
-  return { status: pickStatus(findings), findings, coverage };
+  const degraded = applyDegradePolicy(findings, { enabled: FACTCHECK_DEGRADE_ENABLED });
+  return { status: pickStatus(findings), findings, coverage, degraded };
 }

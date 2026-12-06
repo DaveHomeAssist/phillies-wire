@@ -1,0 +1,78 @@
+{
+ "source": "MLB Stats API schedule?sportId=1&teamId=143&date=2026-08-02&hydrate=linescore,team",
+ "recorded_at": "2026-12-06",
+ "dates": [
+  {
+   "date": "2026-08-02",
+   "games": [
+    {
+     "gamePk": 824807,
+     "gameType": "R",
+     "season": "2026",
+     "gameDate": "2026-08-02T17:35:00Z",
+     "officialDate": "2026-08-02",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Completed Early",
+      "statusCode": "FR",
+      "startTimeTBD": false,
+      "reason": "Rain",
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 143,
+        "name": "Philadelphia Phillies",
+        "abbreviation": "PHI"
+       },
+       "leagueRecord": {
+        "wins": 59,
+        "losses": 53,
+        "ties": 0,
+        "pct": ".527"
+       },
+       "score": 8,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 36,
+       "springLeague": {
+        "id": 115,
+        "name": "Grapefruit League",
+        "link": "/api/v1/league/115",
+        "abbreviation": "GL"
+       }
+      },
+      "home": {
+       "team": {
+        "id": 110,
+        "name": "Baltimore Orioles",
+        "abbreviation": "BAL"
+       },
+       "leagueRecord": {
+        "wins": 54,
+        "losses": 58,
+        "ties": 0,
+        "pct": ".482"
+       },
+       "score": 0,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 36,
+       "springLeague": {
+        "id": 115,
+        "name": "Grapefruit League",
+        "link": "/api/v1/league/115",
+        "abbreviation": "GL"
+       }
+      }
+     },
+     "seriesDescription": "Regular Season",
+     "gameNumber": 1,
+     "doubleHeader": "N"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,77 @@
+{
+ "source": "MLB Stats API schedule?sportId=1&teamId=143&date=2026-09-29&hydrate=linescore,team",
+ "recorded_at": "2026-12-06",
+ "dates": [
+  {
+   "date": "2026-09-29",
+   "games": [
+    {
+     "gamePk": 849845,
+     "gameType": "F",
+     "season": "2026",
+     "gameDate": "2026-09-29T18:00:00Z",
+     "officialDate": "2026-09-29",
+     "status": {
+      "abstractGameState": "Final",
+      "codedGameState": "F",
+      "detailedState": "Final",
+      "statusCode": "F",
+      "startTimeTBD": false,
+      "abstractGameCode": "F"
+     },
+     "teams": {
+      "away": {
+       "team": {
+        "id": 143,
+        "name": "Philadelphia Phillies",
+        "abbreviation": "PHI"
+       },
+       "leagueRecord": {
+        "wins": 0,
+        "losses": 1,
+        "ties": 0,
+        "pct": ".000"
+       },
+       "score": 3,
+       "isWinner": false,
+       "splitSquad": false,
+       "seriesNumber": 3,
+       "springLeague": {
+        "id": 115,
+        "name": "Grapefruit League",
+        "link": "/api/v1/league/115",
+        "abbreviation": "GL"
+       }
+      },
+      "home": {
+       "team": {
+        "id": 144,
+        "name": "Atlanta Braves",
+        "abbreviation": "ATL"
+       },
+       "leagueRecord": {
+        "wins": 1,
+        "losses": 0,
+        "ties": 0,
+        "pct": "1.000"
+       },
+       "score": 5,
+       "isWinner": true,
+       "splitSquad": false,
+       "seriesNumber": 3,
+       "springLeague": {
+        "id": 115,
+        "name": "Grapefruit League",
+        "link": "/api/v1/league/115",
+        "abbreviation": "GL"
+       }
+      }
+     },
+     "seriesDescription": "NL Wild Card Series",
+     "gameNumber": 1,
+     "doubleHeader": "N"
+    }
+   ]
+  }
+ ]
+}
