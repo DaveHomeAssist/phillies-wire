@@ -192,12 +192,11 @@ test("degraded findings leave the accuracy report with zero inaccurate claims", 
 
 // ---- Season config ----
 
-test("repo default stays offseason with the new behaviour switched off", () => {
-  if (process.env.SEASON_PHASE) return; // a local override run
-  assert.equal(config.DEFAULT_SEASON_PHASE, "offseason");
-  assert.equal(config.IS_OFFSEASON, true);
-  assert.equal(config.EDITION_ROLLOVER_ENABLED, false);
-  assert.equal(config.FACTCHECK_DEGRADE_ENABLED, false);
+test("the 2027 rules are off in the offseason and on in season", () => {
+  if (process.env.EDITION_ROLLOVER || process.env.FACTCHECK_DEGRADE) return; // explicit override run
+  assert.equal(config.EDITION_ROLLOVER_ENABLED, !config.IS_OFFSEASON);
+  assert.equal(config.FACTCHECK_DEGRADE_ENABLED, !config.IS_OFFSEASON);
+  assert.equal(config.IS_KNOWN_SEASON_PHASE, true, `unknown SEASON_PHASE ${config.SEASON_PHASE}`);
 });
 
 test("spring phase switches the 2027 rules on", () => {
