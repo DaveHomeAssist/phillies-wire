@@ -23,9 +23,11 @@ import {
   formatMonthDay,
   formatShortDate,
   formatWeekday,
+  getEditionDate,
   getIsoDate,
   getRelativeIsoDate,
   isFinalGame,
+  offsetIsoDate,
   weatherCodeToText,
 } from "./crawl/format.mjs";
 import {
@@ -34,10 +36,16 @@ import {
   buildWeatherUrl,
   IS_OFFSEASON,
   COMPLETED_SEASON,
+  EDITION_ROLLOVER_ENABLED,
+  EDITION_ROLLOVER_HOUR_ET,
 } from "./config.mjs";
+import { applyRegularSeasonRecord, seriesRecordFromGame, teamRecordFromGame } from "./crawl/season-rules.mjs";
 import { applyOffseasonPayload, buildHotStoveItems, computeFinalRecord } from "./crawl/offseason.mjs";
-const TODAY = getIsoDate();
-const YESTERDAY = getRelativeIsoDate(-1);
+// In-season the edition date rolls over at EDITION_ROLLOVER_HOUR_ET, not at
+// midnight, so a late game finalizes under its own edition (incident I-2).
+// Offseason keeps the plain ET calendar date.
+const TODAY = EDITION_ROLLOVER_ENABLED ? getEditionDate(new Date(), EDITION_ROLLOVER_HOUR_ET) : getIsoDate();
+const YESTERDAY = offsetIsoDate(TODAY, -1);
 const TRANSACTION_START_DATE = TODAY;
 const OUTPUT_FILE = "./phillies-wire-data.json";
 const ERROR_LOG = "./crawl-error.log";
@@ -154,7 +162,7 @@ async function main() {
       today: TODAY,
       yesterday: YESTERDAY,
       transactionStartDate: TRANSACTION_START_DATE,
-      endDate: getRelativeIsoDate(4),
+      endDate: offsetIsoDate(TODAY, 4),
       teamId: TEAM_ID,
       fetchSoft,
     }),
@@ -365,11 +373,18 @@ async function buildLivePayload(context) {
   data.meta.generated_at = new Date().toISOString();
   data.meta.off_day = false;
   data.meta.show_sections = true;
+  // Only a regular-season game's leagueRecord is the team record. On a
+  // postseason game it is the series record (incident I-1) and in spring the
+  // spring record; those keep the fallback until the standings row is applied
+  // below, and a postseason series record is carried separately.
   data.record = {
     ...data.record,
-    wins: philliesSide.leagueRecord?.wins ?? data.record.wins,
-    losses: philliesSide.leagueRecord?.losses ?? data.record.losses,
+    ...teamRecordFromGame(game, philliesSide, data.record),
   };
+  const seriesRecord = seriesRecordFromGame(game, philliesSide);
+  if (seriesRecord) {
+    data.meta.series_record = seriesRecord;
+  }
 
   data.meta.status = {
     ...fixture.meta.status,
@@ -532,6 +547,7 @@ async function buildLivePayload(context) {
   const standingsRows = standings ?? [];
   applyStandingsCrawlState(data.meta.status, standingsRows);
   data.record = updateRecordFromStandings(data.record, standingsRows);
+  data.record = applyRegularSeasonRecord(data.record, standingsRows, game);
 
   data.meta.game_pk = game.gamePk;
   data.meta.first_pitch_iso = game.gameDate;
@@ -2210,7 +2226,7 @@ function validateCrawlPayload(data) {
 
   // Recompute today at validation time to avoid races when the crawl
   // spans midnight ET during a game-window cron run.
-  const currentIsoDate = getIsoDate();
+  const currentIsoDate = EDITION_ROLLOVER_ENABLED ? getEditionDate(new Date(), EDITION_ROLLOVER_HOUR_ET) : getIsoDate();
   if (data.meta.date !== TODAY && data.meta.date !== currentIsoDate) {
     throw new Error(`meta.date ${data.meta.date} does not match today's date ${currentIsoDate}.`);
   }

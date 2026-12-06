@@ -55,3 +55,51 @@ export const SEASON_PHASE = (process.env.SEASON_PHASE?.trim() || DEFAULT_SEASON_
 export const IS_OFFSEASON = SEASON_PHASE === "offseason";
 // Season whose final record the offseason page shows.
 export const COMPLETED_SEASON = 2026;
+
+// ---------------------------------------------------------------------------
+// 2027 season prep (Dec 2026). Everything below is inert while SEASON_PHASE is
+// "offseason"; it switches on with the flip (HANDOFF.md "Flip to 2027").
+// ---------------------------------------------------------------------------
+
+// Recognised phases. Anything other than "offseason" runs the in-season
+// pipeline; "spring" and "postseason" are labels for the same pipeline.
+export const SEASON_PHASES = ["offseason", "spring", "regular", "postseason"];
+export const IS_KNOWN_SEASON_PHASE = SEASON_PHASES.includes(SEASON_PHASE);
+
+// 2027 calendar, checked against the MLB Stats API schedule
+// (sportId=1, teamId=143, season=2027, gameType=S,R) on 2026-12-06 ET.
+export const UPCOMING_SEASON = 2027;
+export const SEASON_2027 = {
+  spring_opener: { date: "2027-02-19", opponent: "DET", home: false, first_pitch_utc: "2027-02-19T18:05:00Z" },
+  spring_finale: { date: "2027-03-22", opponent: "TB", home: true },
+  spring_games: 31,
+  opening_day: { date: "2027-03-25", opponent: "WSH", home: false, first_pitch_utc: "2027-03-25T20:05:00Z" },
+  regular_finale: { date: "2027-09-26", opponent: "WSH", home: true },
+  regular_games: 162,
+  // Proposed flip date (decision D4): spring mode on, ahead of the Feb 19 opener.
+  proposed_flip_date: "2027-02-15",
+  // US DST starts Mar 14, 2027: UTC crons shift by an hour that day.
+  dst_start: "2027-03-14",
+};
+
+// Edition rollover (fix for 2026 incident I-2). A game still running at
+// midnight ET used to roll into the next calendar day's edition, so its own
+// edition was never finalized. In-season, the edition date is the previous
+// ET calendar day until this hour ET, so late West Coast games finalize under
+// their own date. Off in the offseason (weekly edition, no games).
+export const EDITION_ROLLOVER_HOUR_ET = Number(process.env.EDITION_ROLLOVER_HOUR_ET ?? 5);
+export const EDITION_ROLLOVER_ENABLED = envFlag("EDITION_ROLLOVER", !IS_OFFSEASON);
+
+// Fact-check degrade policy (fix for incident I-1 and I-9). When on, racy
+// record/standings disagreements publish as "unverified" (listed on the
+// accuracy page) instead of blocking every deploy; impossible records,
+// pipeline-integrity errors and recap errors still block. Off in the offseason
+// so the paused site keeps its exact 2026 behaviour.
+export const FACTCHECK_DEGRADE_ENABLED = envFlag("FACTCHECK_DEGRADE", !IS_OFFSEASON);
+
+function envFlag(name, fallback) {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (raw === "1" || raw === "true" || raw === "on") return true;
+  if (raw === "0" || raw === "false" || raw === "off") return false;
+  return fallback;
+}
