@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-Daily Philadelphia Phillies newsletter site built as a static page plus lightweight JSON pipeline plus GitHub Pages deployment target. Free since 2026-03-28; daily cron regenerates a dated issue, an archive entry, a canonical Phillies schedule JSON artifact, a consumer `latest.json` feed, an iframe-safe ticker embed, and a season ICS calendar.
+Philadelphia Phillies newsletter site built as a static page plus lightweight JSON pipeline plus GitHub Pages deployment target. The offseason schedule is paused; the 2027 cron entries are disabled in `.github/workflows/publish.yml`. Manual dispatch remains available. When active, the pipeline generates dated issues and the related archive, schedule, feed, ticker, and calendar artifacts.
 
-Status: v1.6.1. Core newsletter is stable on cron. The merged dashboard, innings surface, and schedule tracker live in `phillies-wire` with a repo-owned canonical schedule layer and Ballparks Quest cutover stub. v1.6.1 adds the "Liberty Bell / broadsheet" visual enhancement layer, road-game data correctness fixes (Issue 006), and a dedicated inline-styled HTML email.
+Status: v1.6.1. Scheduled publishing is paused for the offseason; see `HANDOFF.md` and `.github/workflows/publish.yml` before any seasonal change. The merged dashboard, innings surface, and schedule tracker live in `phillies-wire` with a repo-owned canonical schedule layer and Ballparks Quest cutover stub. v1.6.1 adds the "Liberty Bell / broadsheet" visual enhancement layer, road-game data correctness fixes (Issue 006), and a dedicated inline-styled HTML email.
 
 **Live:** https://davehomeassist.github.io/phillies-wire/
 **Dashboard:** https://davehomeassist.github.io/phillies-wire/dashboard/
@@ -46,7 +46,7 @@ Status: v1.6.1. Core newsletter is stable on cron. The merged dashboard, innings
 ## Documentation Maintenance
 
 - **Issue tracker:** This file (`## Issue Tracker` section below)
-- **Session log:** `/Users/daverobertson/Desktop/Code/90-governance/docs/today.csv`
+- **Session log:** Follow COMMS-1 through COMMS-7 in the workspace operating rules for the shared daily Agent Communications Page and required handoffs.
 - **Full site spec:** [docs/SPEC.md](docs/SPEC.md) — site specification, bumped per release
 - **Sprint plans:** [docs/](docs/) (e.g. `SPRINT_2026-W17.md`)
 - **Portfolio contract:** `/Users/daverobertson/Desktop/Code/90-governance/docs/DEFINITION_OF_DONE.md`
@@ -58,7 +58,7 @@ Last verified: 2026-06-26. Next action: enrich the innings timeline with full pe
 | Rule | Status | Evidence |
 |------|--------|----------|
 | 1. Runtime selected | green | Single lockfile (`package-lock.json`). Deploy target named (GitHub Pages). `engines.node >=22.0.0` pinned. |
-| 2. Automated check green | green | `verify.mjs` gates every publish. Latest `ISSUE_MODE=live node run.mjs` exits 0 on 2026-04-22. CI workflow `publish.yml` runs verify on every push to main. |
+| 2. Automated check green | green | `verify.mjs` gates every publish. Latest `ISSUE_MODE=live node run.mjs` exits 0 on 2026-04-22. Historical evidence: `publish.yml` now uses manual dispatch with its 2027 schedules disabled; it does not run on every push to main. |
 | 3. Smoke evidence captured | green | Daily `archive/<date>/` entry + GitHub Actions run artifact per publish. Production cron run 24685694160 (2026-04-20) succeeded. |
 | 4. Status doc updated | green | This CLAUDE.md created 2026-04-20 with Issue Tracker. Session rows appended to `today.csv` per change. |
 

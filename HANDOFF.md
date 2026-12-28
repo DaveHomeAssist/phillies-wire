@@ -1,7 +1,7 @@
 # HANDOFF.md — Phillies Wire
 
 **Last updated:** 2026-12-06 (2027 prep merged, inert until the flip; Hot Stove splash on; offseason publish still paused)
-**Status:** Production, v1.6.1. Publishing on cron (daily + game-window), latest issue current. `verify.mjs` gates every publish. v1.6.1 adds the Liberty Bell / broadsheet enhancement layer, road-game correctness fixes (Issue 006), and a dedicated inline-styled HTML email (Issue 007).
+**Status:** Production, v1.6.1. Offseason publishing is paused; the daily and game-window schedules are disabled in `.github/workflows/publish.yml` and manual dispatch remains available. `verify.mjs` gates every publish. v1.6.1 adds the Liberty Bell / broadsheet enhancement layer, road-game correctness fixes (Issue 006), and a dedicated inline-styled HTML email (Issue 007).
 **Branch:** `main`
 **Canonical source of truth:** [`CLAUDE.md`](CLAUDE.md) — read it first. This file is the orientation companion; `CLAUDE.md` holds the live issue tracker, key decisions, and Definition-of-Done status.
 
@@ -9,7 +9,7 @@
 
 ## Current state
 
-Phillies Wire started as a daily static newsletter and has grown into a small Phillies content surface. Every cron run regenerates:
+Phillies Wire started as a daily static newsletter and has grown into a small Phillies content surface. When scheduled publishing is enabled, the pipeline regenerates:
 
 1. The **daily newsletter** (latest + dated issue + archive)
 2. A per-issue **`data.json`** consumer contract (schema `1.3.0`)
@@ -78,7 +78,7 @@ Wired into the pipeline (see [`docs/FACTCHECK.md`](docs/FACTCHECK.md)):
 ## What to run locally
 
 ```bash
-git pull                                 # main moves on every cron run — pull before working
+git pull                                 # check current main before working
 npm ci
 npm test                                 # node scripts/lint.mjs && node scripts/test-runner.mjs test test/reliability
 ANTHROPIC_API_KEY=sk-... node run.mjs    # full pipeline end-to-end
